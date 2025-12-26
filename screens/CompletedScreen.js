@@ -14,7 +14,7 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { db } from "../firebaseconfig";
 import { ref, onValue } from "firebase/database";
 
-export default function CompletedScreen({ user }) {
+export default function CompletedScreen({ user , activeBranchID  }) {
   const [completedCars, setCompletedCars] = useState([]);
   const [filteredCars, setFilteredCars] = useState(null); // null = aún no se ha filtrado
 
@@ -26,35 +26,43 @@ const [expandedId, setExpandedId] = useState(null);
   // DATE PICKER
   const [showDatePicker, setShowDatePicker] = useState(false);
 
-  useEffect(() => {
-    if (!user) return;
+useEffect(() => {
+  if (!user || !activeBranchID) {
+    setCompletedCars([]);
+    setFilteredCars(null);
+    return;
+  }
 
-    const completedRef = ref(db, `completed/${user.businessID}`);
+  const completedRef = ref(
+    db,
+    `business/${user.businessID}/branches/${activeBranchID}/completed`
+  );
 
-    return onValue(completedRef, (snapshot) => {
-      if (!snapshot.exists()) {
-        setCompletedCars([]);
-        setFilteredCars(null);
-        return;
-      }
+  return onValue(completedRef, (snapshot) => {
+    if (!snapshot.exists()) {
+      setCompletedCars([]);
+      setFilteredCars(null);
+      return;
+    }
 
-      const data = snapshot.val();
-      const arr = Object.keys(data).map((id) => ({
-        id,
-        ...data[id],
-      }));
+    const data = snapshot.val();
+    const arr = Object.keys(data).map((id) => ({
+      id,
+      ...data[id],
+    }));
 
-      // más recientes primero
-      arr.sort(
-        (a, b) =>
-          new Date(b.finishedAt || b.createdAt).getTime() -
-          new Date(a.finishedAt || a.createdAt).getTime()
-      );
+    // ordenar por fecha (más reciente primero)
+    arr.sort(
+      (a, b) =>
+        new Date(b.finishedAt || b.createdAt).getTime() -
+        new Date(a.finishedAt || a.createdAt).getTime()
+    );
 
-      setCompletedCars(arr);
-      setFilteredCars(null); // al cargar nuevos datos, reseteamos filtro
-    });
-  }, [user]);
+    setCompletedCars(arr);
+    setFilteredCars(null);
+  });
+}, [user, activeBranchID]);
+
 
   // 🔵 FILTRAR POR PLACA
   const handleSearchPlate = () => {
@@ -95,13 +103,22 @@ const [expandedId, setExpandedId] = useState(null);
     setPlateInput("");
   };
 
-  const dataToShow =
-    filteredCars === null ? [] : filteredCars; // si no se ha filtrado, no mostramos nada
+const dataToShow =
+  filteredCars === null ? completedCars : filteredCars;
+
+
+
+
+
+
+
+
+
 
   return (
     <View style={styles.container}>
 
-<Text style={{color:'white' , padding:10 , fontWeight:"bold"}}>History</Text>
+<Text style={{color:'white' , padding:10 , fontWeight:"bold"}}>History / Historial </Text>
 <View style={{height:1 ,backgroundColor:'white', marginBottom:15}}></View>
 
 
@@ -111,25 +128,25 @@ const [expandedId, setExpandedId] = useState(null);
           style={styles.topBtn}
           onPress={() => setShowPlateModal(true)}
         >
-          <Text style={styles.topBtnText}>Plate</Text>
+          <Text style={styles.topBtnText}>🪪</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.topBtn}
           onPress={() => setShowDatePicker(true)}
         >
-          <Text style={styles.topBtnText}>Date</Text>
+          <Text style={styles.topBtnText}>🗓️</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.topBtn} onPress={handleClear}>
-          <Text style={styles.topBtnText}>Clear</Text>
+          <Text style={styles.topBtnText}>🫧🧹</Text>
         </TouchableOpacity>
       </View>
 
       {/* MENSAJE INICIAL */}
       {filteredCars === null && (
         <Text style={styles.hint}>
-          Use a filter above to see completed washes.
+         filter
         </Text>
       )}
 
@@ -235,11 +252,11 @@ dataToShow.map((car) => (
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>Search by plate</Text>
+            <Text style={styles.modalTitle}>Plate / Matricula 🪪</Text>
 
             <TextInput
               style={styles.modalInput}
-              placeholder="Enter plate"
+              placeholder="Enter plate / Introduce matricula"
               placeholderTextColor="#999"
               value={plateInput}
               onChangeText={setPlateInput}
@@ -250,7 +267,7 @@ dataToShow.map((car) => (
               style={styles.modalBtn}
               onPress={handleSearchPlate}
             >
-              <Text style={styles.modalBtnText}>Search</Text>
+              <Text style={styles.modalBtnText}>Search / Buscar</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={() => setShowPlateModal(false)}>
@@ -276,7 +293,7 @@ dataToShow.map((car) => (
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0e6f70ff",
+    backgroundColor: "#20999bff",
          borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
     padding: 14,

@@ -46,6 +46,15 @@ export default function LoginScreen({ onClose, setUser }) {
 
       const userData = snap.val();
 
+       if (!userData.branchID) {
+      setLoading(false);
+      alert(
+        "Access denied.\nAdministrators must use the web admin panel / or create employee accounts."
+      );
+      return;
+    }
+
+
       setUser(userData);
 
       onClose(); // Cerrar panel
@@ -66,13 +75,14 @@ export default function LoginScreen({ onClose, setUser }) {
           <Text style={styles.closeText}>✖</Text>
         </TouchableOpacity>
 
-        <Text style={styles.title}>Log In</Text>
+        <Text style={styles.title}>Log In / Entrar</Text>
 
         <TextInput
           style={styles.input}
           placeholder="Email"
-          placeholderTextColor="#28506aff"
+          placeholderTextColor="#57829fff"
           autoCapitalize="none"
+          
           onChangeText={setEmail}
           value={email}
         />
@@ -80,7 +90,7 @@ export default function LoginScreen({ onClose, setUser }) {
         <TextInput
           style={styles.input}
           placeholder="Password"
-          placeholderTextColor="#28506aff"
+          placeholderTextColor="#588eb1ff"
           secureTextEntry
           onChangeText={setPassword}
           value={password}
@@ -92,7 +102,7 @@ export default function LoginScreen({ onClose, setUser }) {
           disabled={loading}
         >
           <Text style={styles.buttonText}>
-            {loading ? "Checking..." : "Log In"}
+            {loading ? "Checking..." : "Log In / Entrar"}
           </Text>
         </TouchableOpacity>
       </View>
@@ -147,10 +157,11 @@ const styles = StyleSheet.create({
   },
 
   input: {
-    backgroundColor: "white",
+    backgroundColor: "rgba(238, 238, 238, 0.67)",
     padding: 14,
     borderRadius: 10,
     marginBottom: 12,
+    color: "#13475bff",
     borderWidth: 1,
     borderColor: "#013434ff",
   },

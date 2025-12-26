@@ -26,7 +26,11 @@ const [year, setYear] = useState("");
   useEffect(() => {
     if (!user) return;
 
-    const carsRef = ref(db, `waitingCars/${user.businessID}`);
+const carsRef = ref(
+  db,
+  `business/${user.businessID}/branches/${user.branchID}/waitingCars`
+);
+
 
     return onValue(carsRef, (snapshot) => {
       if (!snapshot.exists()) {
@@ -48,7 +52,10 @@ const [year, setYear] = useState("");
   const createCar = async () => {
     if (!plateInput.trim()) return;
 
-    const carsRef = ref(db, `waitingCars/${user.businessID}`);
+ const carsRef = ref(
+  db,
+  `business/${user.businessID}/branches/${user.branchID}/waitingCars`
+);
 
     const newCar = {
       plate: plateInput.trim().toUpperCase(),
@@ -68,8 +75,16 @@ const [year, setYear] = useState("");
 
   // 🟦 START
 const startCar = async (car) => {
-  const waitRef = ref(db, `waitingCars/${user.businessID}/${car.id}`);
-  const washRef = ref(db, `wash/${user.businessID}/${car.id}`);
+ const waitRef = ref(
+  db,
+  `business/${user.businessID}/branches/${user.branchID}/waitingCars/${car.id}`
+);
+
+const washRef = ref(
+  db,
+  `business/${user.businessID}/branches/${user.branchID}/wash/${car.id}`
+);
+
 
   // agregamos los nuevos datos
   const washingData = {
@@ -92,16 +107,22 @@ const startCar = async (car) => {
 
 
   // 🟦 DELETE
-  const deleteCar = async (car) => {
-    const carRef = ref(db, `waitingCars/${user.businessID}/${car.id}`);
-    await remove(carRef);
-    setConfirmDelete(null);
-  };
+const deleteCar = async (car) => {
+  const carRef = ref(
+    db,
+    `business/${user.businessID}/branches/${user.branchID}/waitingCars/${car.id}`
+  );
+
+  await remove(carRef);
+  setConfirmDelete(null);
+};
+
+
 
   return (
     <View style={styles.container}>
 
-<Text style={{color:'white' , padding:10 , fontWeight:"bold"}}>Waiters</Text>  
+<Text style={{color:'white' , padding:10 , fontWeight:"bold"}}>Waiters / En Espera</Text>  
     
 <View style={{height:1 ,backgroundColor:'white', marginBottom:15}}></View>
 
@@ -117,14 +138,14 @@ const startCar = async (car) => {
         data={waitingCars}
         keyExtractor={(item) => item.id}
         ListEmptyComponent={
-          <Text style={styles.empty}>No cars waiting.</Text>
+          <Text style={styles.empty}>No cars waiting / Sin Vehiculos.</Text>
         }
         renderItem={({ item }) => (
           <View style={styles.rowCard}>
             {/* COLUMN 1 */}
             <View style={styles.colLeft}>
               <Text style={styles.plate}>{item.brand} - {item.model}  </Text>
-              <Text style={styles.plate2}>Plate: {item.plate} </Text>
+              <Text style={styles.plate2}>Plate:  {item.plate} </Text>
               <Text style={styles.date}>
                 {new Date(item.createdAt).toLocaleString()}
               </Text>
@@ -136,7 +157,7 @@ const startCar = async (car) => {
                 style={styles.startBtn}
                 onPress={() => setConfirmStart(item)}
               >
-                <Text style={styles.startText}>Start</Text>
+                <Text style={styles.startText}>Start / Inicia</Text>
               </TouchableOpacity>
             </View>
 
@@ -162,37 +183,39 @@ const startCar = async (car) => {
       <Modal visible={modalVisible} transparent animationType="fade">
         <View style={styles.overlay}>
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>New Car</Text>
+            <Text style={styles.modalTitle}>New Car / Nuevo</Text>
 
             <TextInput
               style={styles.input}
-              placeholder="License Plate"
+              placeholderTextColor="#6d7372ff"
+              placeholder="License Plate / Placa"
               value={plateInput}
+              
               onChangeText={setPlateInput}
               autoCapitalize="characters"
             />
-            <Text style={styles.modalLabel}>Brand</Text>
+            <Text style={styles.modalLabel}>Brand / Marca</Text>
 <TextInput
   style={styles.modalInput}
-  placeholder="Enter brand"
+  placeholder="Brand / Marca" 
   placeholderTextColor="#999"
   value={brand}
   onChangeText={setBrand}
 />
 
-<Text style={styles.modalLabel}>Model</Text>
+<Text style={styles.modalLabel}>Model / Modelo</Text>
 <TextInput
   style={styles.modalInput}
-  placeholder="Enter model"
+  placeholder="Model / Modelo"
   placeholderTextColor="#999"
   value={model}
   onChangeText={setModel}
 />
 
-<Text style={styles.modalLabel}>Year</Text>
+<Text style={styles.modalLabel}>Year / Año</Text>
 <TextInput
   style={styles.modalInput}
-  placeholder="Enter year"
+  placeholder="Year / Año"
   placeholderTextColor="#999"
   value={year}
   onChangeText={setYear}
@@ -201,7 +224,7 @@ const startCar = async (car) => {
 
 
             <TouchableOpacity style={styles.modalBtn} onPress={createCar}>
-              <Text style={styles.modalBtnText}>Create</Text>
+              <Text style={styles.modalBtnText}>Create / Crear</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={() => setModalVisible(false)}>
@@ -230,14 +253,14 @@ const startCar = async (car) => {
         <View style={styles.overlay}>
           <View style={styles.modalBox}>
             <Text style={styles.modalTitle}>
-              Start wash for {confirmStart?.plate}?
+              Start wash for / Inicia Lavado {confirmStart?.plate}?
             </Text>
 
             <TouchableOpacity
               style={styles.modalBtn}
               onPress={() => startCar(confirmStart)}
             >
-              <Text style={styles.modalBtnText}>Yes, Start</Text>
+              <Text style={styles.modalBtnText}>Yes, Start / Si</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={() => setConfirmStart(null)}>
@@ -418,10 +441,12 @@ modalInput: {
   },
 
   input: {
-    backgroundColor: "#F0F0F0",
+    backgroundColor: "#f7f2f2ff",
     padding: 12,
     borderRadius: 8,
     marginBottom: 16,
+    
+    color: "#13475bff",
   },
 
   modalBtn: {

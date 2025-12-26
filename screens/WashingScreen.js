@@ -5,6 +5,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   Image,
+  ScrollView,
 } from "react-native";
 import { Picker } from "@react-native-picker/picker";
 import * as ImagePicker from "expo-image-picker";
@@ -13,7 +14,7 @@ import { db, storage } from "../firebaseconfig";
 import { ref, onValue, remove, set } from "firebase/database";
 import { uploadBytes, getDownloadURL, ref as storageRef } from "firebase/storage";
 
-export default function WashingScreen({ user }) {
+export default function WashingScreen({ user ,activeBranchID  }) {
   const [washing, setWashing] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
   const [finalPhoto, setFinalPhoto] = useState(null);
@@ -22,54 +23,55 @@ export default function WashingScreen({ user }) {
   const [serviceTypes, setServiceTypes] = useState({});
 const [availableServices, setAvailableServices] = useState([]);
 
-  useEffect(() => {
-    if (!user) return;
+useEffect(() => {
+  if (!user || !activeBranchID) {
+    setWashing([]);
+    setAvailableServices([]);
+    return;
+  }
 
+  const srvRef = ref(
+    db,
+    `business/${user.businessID}/branches/${activeBranchID}/services`
+  );
 
-// Cargar SERVICIOS reales
-if (user?.businessID) {
-  const srvRef = ref(db, `business/${user.businessID}/services`);
-
-  onValue(srvRef, (snap) => {
-    if (snap.exists()) {
-      const data = snap.val();
-      const arr = Object.keys(data).map((id) => ({
-        id,
-        label: data[id].label || id,
-      }));
-      setAvailableServices(arr);
-    } else {
+  const offSrv = onValue(srvRef, snap => {
+    if (!snap.exists()) {
       setAvailableServices([]);
+      return;
     }
-  });
-}
 
-
-
-
-    const washRef = ref(db, `wash/${user.businessID}`);
-
-    return onValue(washRef, (snapshot) => {
-      if (!snapshot.exists()) {
-        setWashing([]);
-        return;
-      }
-
-      const data = snapshot.val();
-      const arr = Object.keys(data).map((id) => ({
+    const data = snap.val();
+    setAvailableServices(
+      Object.keys(data).map(id => ({
         id,
-        ...data[id],
-      }));
+        label: data[id].label || id
+      }))
+    );
+  });
 
-      setWashing(arr.reverse());
-    });
+  const washRef = ref(
+    db,
+    `business/${user.businessID}/branches/${activeBranchID}/wash`
+  );
 
+  const offWash = onValue(washRef, snap => {
+    if (!snap.exists()) {
+      setWashing([]);
+      return;
+    }
 
+    const data = snap.val();
+    setWashing(
+      Object.keys(data).map(id => ({ id, ...data[id] })).reverse()
+    );
+  });
 
-
-
-    
-  }, [user]);
+  return () => {
+    offSrv();
+    offWash();
+  };
+}, [user, activeBranchID]);
 
 
 
@@ -93,7 +95,10 @@ if (user?.businessID) {
       const response = await fetch(uri);
       const blob = await response.blob();
 
-      const imageRef = storageRef(storage, `finalPhotos/${user.businessID}/${id}.jpg`);
+const imageRef = storageRef(
+  storage,
+  `finalPhotos/${user.businessID}/${activeBranchID}/${id}.jpg`
+);
 
       await uploadBytes(imageRef, blob);
 
@@ -106,45 +111,78 @@ if (user?.businessID) {
   };
 
   // FINISH WASH
-  const finishWash = async (car) => {
-    const washRef = ref(db, `wash/${user.businessID}/${car.id}`);
-    const completedRef = ref(db, `completed/${user.businessID}/${car.id}`);
+const finishWash = async (car) => {
+  const selected = serviceTypes[car.id];
 
-    const now = new Date().toISOString();
+  if (!selected || selected.trim() === "") {
+    alert("Please select a service type before finishing the wash.");
+    return;
+  }
 
-    // upload image
-    let finalPhotoURL = null;
-    if (finalPhoto) {
-      finalPhotoURL = await uploadFinalPhoto(finalPhoto, car.id);
-    }
+const washRef = ref(
+  db,
+  `business/${user.businessID}/branches/${activeBranchID}/wash/${car.id}`
+);
 
-    const completedData = {
-      ...car,
-      status: "completed",
-      finishedAt: now,
-      finalPhoto: finalPhotoURL,
-      serviceType: serviceTypes[car.id] || "A1",
-      finishedBy: user.name || user.email,
-    };
+const completedRef = ref(
+  db,
+  `business/${user.businessID}/branches/${activeBranchID}/completed/${car.id}`
+);
 
-    await set(completedRef, completedData);
-    await remove(washRef);
 
-    setExpandedId(null);
-    setFinalPhoto(null);
+  const now = new Date().toISOString();
+
+  let finalPhotoURL = null;
+  if (finalPhoto) {
+    finalPhotoURL = await uploadFinalPhoto(finalPhoto, car.id);
+  }
+
+  const completedData = {
+    ...car,
+    status: "completed",
+    finishedAt: now,
+    finalPhoto: finalPhotoURL,
+    serviceType: selected,
+    finishedBy: user.name || user.email,
   };
+
+  await set(completedRef, completedData);
+  await remove(washRef);
+
+  setExpandedId(null);
+  setFinalPhoto(null);
+};
+
 
   return (
     <View style={styles.container}>
 
       <Text style={{ color: "white", padding: 10, fontWeight: "bold" }}>
-        Washing
+        Washing / Lavando
       </Text>
       <View style={{ height: 1, backgroundColor: "white", marginBottom: 15 }} />
 
 
 <View style={{ backgroundColor: "#fff", borderRadius: 10,  paddingVertical:8 , height:"85%" }}>
     
+
+
+
+
+
+
+
+{washing.length === 0 && (
+  <Text style={{ padding: 20, color: "#114E92" }}>
+    No cars washing for this branch
+  </Text>
+)}
+
+
+
+<ScrollView>
+
+
 
       {washing.map((car) => (
         <View key={car.id} style={styles.card}>
@@ -180,24 +218,31 @@ if (user?.businessID) {
                 <Image source={{ uri: finalPhoto }} style={styles.preview} />
               )}
 
-              <Text style={styles.label}>Service Type</Text>
+              <Text style={styles.label}>Service Type / Tipo</Text>
 
           <View style={styles.pickerBox}>
-  <Picker
-    selectedValue={serviceTypes[car.id] || ""}
-    onValueChange={(val) =>
-      setServiceTypes((prev) => ({ ...prev, [car.id]: val }))
-    }
-    style={{ color: "#114E92" }}
-  >
-    {availableServices.length === 0 ? (
-      <Picker.Item label="No services found" value="" />
-    ) : (
-      availableServices.map((srv) => (
-        <Picker.Item key={srv.id} label={srv.id +" - "+ srv.label} value={srv.id} />
-      ))
-    )}
-  </Picker>
+ <Picker
+  selectedValue={serviceTypes[car.id] || ""}
+  onValueChange={(val) =>
+    setServiceTypes((prev) => ({ ...prev, [car.id]: val }))
+  }
+  style={{ color: "#114E92" }}
+>
+  <Picker.Item
+    label="Please select service"
+    value=""
+    color="#999"
+  />
+
+  {availableServices.map((srv) => (
+    <Picker.Item
+      key={srv.id}
+      label={`${srv.id} - ${srv.label}`}
+      value={srv.id}
+    />
+  ))}
+</Picker>
+
 </View>
 
 
@@ -206,7 +251,7 @@ if (user?.businessID) {
                 onPress={pickFinalPhoto}
                 style={styles.photoBtn}
               >
-                <Text style={styles.photoBtnText}>Take Final Photo</Text>
+                <Text style={styles.photoBtnText}>Photo</Text>
               </TouchableOpacity>
 
               {/* FINISH */}
@@ -214,13 +259,13 @@ if (user?.businessID) {
                 onPress={() => finishWash(car)}
                 style={styles.finishBtn}
               >
-                <Text style={styles.finishText}>Finish Wash</Text>
+                <Text style={styles.finishText}>Finish Wash / Terminar</Text>
               </TouchableOpacity>
             </View>
           )}
         </View>
       ))}
-
+</ScrollView>
 </View>
       
     </View>
@@ -233,13 +278,13 @@ const styles = StyleSheet.create({
     padding: 14,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
-    backgroundColor: "#b8965fff",
+    backgroundColor: "#8bd3e9ff",
   },
   card: {
-    backgroundColor: "#f6f6f6ff",
+    backgroundColor: "#c9e9f1ff",
     borderRadius: 12,
-    marginBottom: 14,
-    paddingHorizontal: 12,
+    margin: 18,
+    paddingHorizontal: 18,
     paddingVertical: 12,
   },
   rowTop: {
